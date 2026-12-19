@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Car Wash Tracker</title>
+<meta name="claude:search" content="A simple daily tracker for a car wash. Staff log each vehicle by type and wash type, prices fill in automatically from an editable price list, and the page totals the day and shows history. Looks like a clean mobile cash-book app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f8fb;--card:#fff;--ink:#0f2233;--mute:#5a6b7a;--brand:#0a7cff;--soft:#e6f1ff;--line:#dbe5ee;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0b141d;--card:#122130;--ink:#eaf2f9;--mute:#9bb0c1;--brand:#4da3ff;--soft:#16314a;--line:#223a50;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b141d;--card:#122130;--ink:#eaf2f9;--mute:#9bb0c1;--brand:#4da3ff;--soft:#16314a;--line:#223a50;--bad:#ff8a80}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:1.3rem;margin:4px 0 12px}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:600}
+nav button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:8px 0 3px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700}
+.sm{width:auto;margin:0;padding:10px 14px}
+.big{font-size:2rem;font-weight:800}
+.mute{color:var(--mute);font-size:.9rem}
+.li{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border:0}.li .t{flex:1}.li b{white-space:nowrap}
+.x{border:0;background:none;color:var(--bad);font-size:1.2rem;padding:4px 8px}
+.sum{display:flex;justify-content:space-between;padding:4px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;min-width:100%}td,th{padding:6px 4px;text-align:left;font-size:.9rem}th{color:var(--mute);font-weight:600}
+td input{min-width:70px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🚗 Car Wash Tracker</h1>
+<nav id="nav"></nav>
+<div id="m"></div>
+</div>
+<script>
+var K='cw-tracker-v1';
+function def(){return{cur:'',vehicles:['Car','Motorbike'],washes:['Normal','Full wash'],prices:{'Car|Normal':200,'Car|Full wash':300,'Motorbike|Normal':100,'Motorbike|Full wash':150},entries:[]}}
+function load(){try{var r=localStorage.getItem(K);if(r)return JSON.parse(r)}catch(e){}return def()}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+var S=load();
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+var tab='today',date=iso(new Date()),dv=S.vehicles[0],dw=S.washes[0];
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function money(n){return (S.cur?esc(S.cur)+' ':'')+Number(n).toLocaleString()}
+function pr(v,w){var p=S.prices[v+'|'+w];return p==null?0:p}
+function sum(a){return a.reduce(function(t,e){return t+e.price},0)}
+function opts(list,sel){return list.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
+
+function render(){
+ document.getElementById('nav').innerHTML=[['today','Today'],['history','History'],['prices','Prices']].map(function(t){return '<button data-act="tab" data-v="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('');
+ var h='';
+ if(tab==='today'){
+  if(S.vehicles.indexOf(dv)<0)dv=S.vehicles[0];
+  if(S.washes.indexOf(dw)<0)dw=S.washes[0];
+  var es=S.entries.filter(function(e){return e.date===date});
+  h+='<div class="card"><label>Date</label><input type="date" id="date" value="'+date+'">';
+  h+='<div class="row"><div><label>Vehicle</label><select id="dv">'+opts(S.vehicles,dv)+'</select></div><div><label>Wash</label><select id="dw">'+opts(S.washes,dw)+'</select></div></div>';
+  h+='<div class="row"><div><label>Price</label><input id="pp" type="number" inputmode="decimal" value="'+pr(dv,dw)+'"></div><div><label>Note (optional)</label><input id="nt" placeholder="Plate or name"></div></div>';
+  h+='<button class="btn" data-act="add">Add to '+(date===iso(new Date())?'today':date)+'</button></div>';
+  h+='<div class="card"><div class="mute">Total</div><div class="big">'+money(sum(es))+'</div>';
+  S.vehicles.forEach(function(v){var a=es.filter(function(e){return e.v===v});if(a.length)h+='<div class="sum"><span>'+esc(v)+' × '+a.length+'</span><b>'+money(sum(a))+'</b></div>'});
+  h+='</div><div class="card">';
+  if(!es.length)h+='<div class="mute">No vehicles logged for this day yet.</div>';
+  es.slice().reverse().forEach(function(e){h+='<div class="li"><div class="t">'+esc(e.v)+' · '+esc(e.w)+(e.note?'<div class="mute">'+esc(e.note)+'</div>':'')+'</div><b>'+money(e.price)+'</b><button class="x" data-act="del" data-v="'+e.id+'" aria-label="Delete">×</button></div>'});
+  h+='</div>';
+ }else if(tab==='history'){
+  var m={};S.entries.forEach(function(e){(m[e.date]=m[e.date]||[]).push(e)});
+  var ds=Object.keys(m).sort().reverse();
+  h+='<div class="card">';
+  if(!ds.length)h+='<div class="mute">Nothing saved yet.</div>';
+  ds.forEach(function(d){h+='<div class="li"><div class="t">'+d+'<div class="mute">'+m[d].length+' vehicles</div></div><b>'+money(sum(m[d]))+'</b><button class="sm btn" data-act="open" data-v="'+d+'">Open</button></div>'});
+  h+='</div>';
+  if(ds.length)h+='<div class="card sum"><span>All days</span><b>'+money(sum(S.entries))+'</b></div>';
+ }else{
+  h+='<div class="card"><label>Currency label (optional)</label><input id="cur" value="'+esc(S.cur)+'" placeholder="e.g. KSh, $, Rs"></div>';
+  h+='<div class="card"><b>Price list</b><div class="mute">Rows are vehicles, columns are wash types.</div><div class="scroll"><table><tr><th></th>'+S.washes.map(function(w,i){return '<th>'+esc(w)+' <button class="x" data-act="rmw" data-v="'+i+'">×</button></th>'}).join('')+'</tr>';
+  S.vehicles.forEach(function(v,i){h+='<tr><th>'+esc(v)+' <button class="x" data-act="rmv" data-v="'+i+'">×</button></th>'+S.washes.map(function(w){return '<td><input type="number" inputmode="decimal" data-p="'+esc(v+'|'+w)+'" value="'+pr(v,w)+'"></td>'}).join('')+'</tr>'});
+  h+='</table></div></div>';
+  h+='<div class="card"><label>Add vehicle type</label><div class="row"><input id="nv" placeholder="e.g. Van"><button class="btn sm" data-act="addv">Add</button></div><label>Add wash type</label><div class="row"><input id="nw" placeholder="e.g. Interior only"><button class="btn sm" data-act="addw">Add</button></div></div>';
+  h+='<div class="mute">Removing a type keeps past entries. Data is saved on this device.</div>';
+ }
+ document.getElementById('m').innerHTML=h;
+}
+document.addEventListener('click',function(ev){
+ var b=ev.target.closest('[data-act]');if(!b)return;
+ var a=b.dataset.act,v=b.dataset.v;
+ if(a==='tab'){tab=v}
+ else if(a==='add'){var p=parseFloat(document.getElementById('pp').value);if(isNaN(p))p=0;S.entries.push({id:Date.now()+Math.random(),date:date,v:dv,w:dw,price:p,note:document.getElementById('nt').value.trim()});save()}
+ else if(a==='del'){S.entries=S.entries.filter(function(e){return String(e.id)!==v});save()}
+ else if(a==='open'){date=v;tab='today'}
+ else if(a==='addv'){var x=document.getElementById('nv').value.trim();if(x&&S.vehicles.indexOf(x)<0){S.vehicles.push(x);save()}}
+ else if(a==='addw'){var y=document.getElementById('nw').value.trim();if(y&&S.washes.indexOf(y)<0){S.washes.push(y);save()}}
+ else if(a==='rmv'){if(S.vehicles.length>1){S.vehicles.splice(+v,1);save()}}
+ else if(a==='rmw'){if(S.washes.length>1){S.washes.splice(+v,1);save()}}
+ render();
+});
+document.addEventListener('change',function(ev){
+ var t=ev.target;
+ if(t.id==='date'&&t.value){date=t.value;render()}
+ else if(t.id==='dv'){dv=t.value;render()}
+ else if(t.id==='dw'){dw=t.value;render()}
+ else if(t.id==='cur'){S.cur=t.value.trim();save()}
+ else if(t.dataset.p){S.prices[t.dataset.p]=parseFloat(t.value)||0;save()}
+});
+render();
+</script>
+</body>
+</html>
